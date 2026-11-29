@@ -55,3 +55,23 @@ export const updateRolePermissionsController = catchAsync(async (req: Request, r
         data: result
     });
 });
+
+export const deleteRoleController = catchAsync(async (req: Request, res: Response) => {
+    const { roleId } = req.params;
+    await adminService.deleteRoleController(roleId as string);
+
+    sendResponse(res, 200, {
+        success: true,
+        message: "Role deleted successfully"
+    });
+});
+
+export const assignRoleToUserController = catchAsync(async (req: Request, res: Response) => {
+    const result = await adminService.assignRoleToUser(req.params?.userId as string, req.body, req.user?.userId as string);
+
+    sendResponse(res, 200, {
+        success: true,
+        message: "Role assigned to user successfully",
+        data: result
+    })
+});

@@ -1,9 +1,10 @@
-import { Permissions, Role, Roles, User } from "../../../generated/prisma/index.js";
+import { Permissions, Roles, User } from "../../../generated/prisma/index.js";
 import prisma from "../../lib/prisma.js";
 import { AppError } from "../../utils/errors/AppError.js";
 import { ROLE_ASSIGNABLE_PERMISSIONS } from "./admin.constant.js";
+import { getAssignableRoles } from "./admin.helper.js";
 import { IAdminRepository } from "./admin.interface.js";
-import { AllRolesWithPayloadType, RoleWithPayloadType, UpdatedRolePermissionsPayloadType } from "./admin.type.js";
+import { AllRolesWithPayloadType, NewRoleReturnType, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType } from "./admin.type.js";
 
 export class AdminRepository implements IAdminRepository {
     async getAllUsers(): Promise<User[]> {
@@ -12,6 +13,9 @@ export class AdminRepository implements IAdminRepository {
 
     async getAllRoles(): Promise<AllRolesWithPayloadType[]> {
         return await prisma.role.findMany({
+            where: {
+                isDeleted: false
+            },
             select: {
                 id: true,
                 name: true,
@@ -43,7 +47,8 @@ export class AdminRepository implements IAdminRepository {
     async getRoleByRoleId(roleId: string): Promise<RoleWithPayloadType | null> {
         return await prisma.role.findUnique({
             where: {
-                id: roleId
+                id: roleId,
+                isDeleted: false
             },
             select: {
                 id: true,
@@ -78,11 +83,12 @@ export class AdminRepository implements IAdminRepository {
         });
     }
 
-    async createRoleWithPermissions(name: Roles, permissions: Permissions[]): Promise<Role> {
+    async createRoleWithPermissions(name: Roles, permissions: Permissions[]): Promise<NewRoleReturnType> {
         return await prisma.$transaction(async (tx) => {
             const existingRole = await tx.role.findUnique({
                 where: {
-                    name
+                    name,
+                    isDeleted: false
                 }
             });
 
@@ -118,10 +124,23 @@ export class AdminRepository implements IAdminRepository {
                 throw new AppError(500, "Some permissions are missing from the database");
             }
 
-            // creating the new role
-            const newRole = await tx.role.create({
-                data: {
+            // creating the new role; but if the role with flag isDeleted true exists then
+            // instead of creating we can simply update the role with flag isDeleted false
+            const newRole = await tx.role.upsert({
+                where: {
                     name
+                },
+                update: {
+                    isDeleted: false,
+                    deletedAt: null
+                },
+                create: {
+                    name
+                },
+                select: {
+                    id: true,
+                    name: true,
+                    createdAt: true
                 }
             });
 
@@ -140,7 +159,8 @@ export class AdminRepository implements IAdminRepository {
         return await prisma.$transaction(async (tx) => {
             const existingRole = await tx.role.findUnique({
                 where: {
-                    id: roleId
+                    id: roleId,
+                    isDeleted: false
                 },
                 select: {
                     id: true,
@@ -221,6 +241,150 @@ export class AdminRepository implements IAdminRepository {
             });
 
             return updatedRole;
+        });
+    }
+
+    async deleteRole(roleId: string): Promise<void> {
+        await prisma.$transaction(async (tx) => {
+            const existingRole = await tx.role.findUnique({
+                where: {
+                    id: roleId,
+                    isDeleted: false
+                },
+                select: {
+                    name: true,
+                    _count: {
+                        select: {
+                            userRoles: true
+                        }
+                    }
+                }
+            });
+
+            if (!existingRole) {
+                throw new AppError(404, "Role not found");
+            }
+
+            if (existingRole.name === "SUPER_ADMIN" || existingRole.name === "ADMIN") {
+                throw new AppError(400, "SUPER_ADMIN or ADMIN role cannot be deleted");
+            }
+
+            if (existingRole._count.userRoles > 0) {
+                throw new AppError(400, "Role assigned to user");
+            }
+
+            await tx.role.update({
+                where: {
+                    id: roleId,
+                    isDeleted: false
+                },
+                data: {
+                    isDeleted: true,
+                    deletedAt: new Date()
+                }
+            });
+
+            await tx.rolePermission.deleteMany({
+                where: {
+                    roleId
+                }
+            });
+        });
+    }
+
+    async assignRoleToUser(targetUserId: string, targetRoleIds: string[], actorUserId: string): Promise<UserRoleAssignReturnType> {
+        return await prisma.$transaction(async (tx) => {
+            const actorUserRoles = await tx.userRole.findMany({
+                where: {
+                    userId: actorUserId,
+                    role: {
+                        isDeleted: false
+                    }
+                },
+                select: {
+                    role: {
+                        select: {
+                            name: true
+                        }
+                    }
+                }
+            });
+
+            const actorRoles = actorUserRoles.map((userRole) => userRole.role.name);
+
+            const allowedAssignableRoles = getAssignableRoles(actorRoles);
+
+            if (allowedAssignableRoles.length === 0) {
+                throw new AppError(403, "Not allowed to assign roles");
+            }
+
+            const targetUser = await tx.user.findUnique({
+                where: {
+                    id: targetUserId
+                },
+                select: {
+                    id: true,
+                    userRoles: {
+                        select: {
+                            role: {
+                                select: {
+                                    id: true
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            if (!targetUser) {
+                throw new AppError(404, "Target user not found");
+            }
+
+            const alreadyAssignedRoleIds = targetUser.userRoles.map((userRole) => userRole.role.id);
+            const hasAlreadyAssignedRoleIds = targetRoleIds.every((roleId) => alreadyAssignedRoleIds.includes(roleId));
+
+            if (hasAlreadyAssignedRoleIds) {
+                throw new AppError(400, "Target user already has requested roles");
+            }
+
+            const requestedRoles = await tx.role.findMany({
+                where: {
+                    id: {
+                        in: targetRoleIds
+                    },
+                    isDeleted: false
+                },
+                select: {
+                    id: true,
+                    name: true
+                }
+            });
+
+            if (requestedRoles.length !== targetRoleIds.length) {
+                throw new AppError(400, "One or more roles are invalid or deleted");
+            }
+
+            const allRolesAllowed = requestedRoles.every((role) => allowedAssignableRoles.includes(role.name));
+
+            if (!allRolesAllowed) {
+                throw new AppError(400., "Cannot assign one or more of these roles");
+            }
+
+            await tx.userRole.createMany({
+                data: requestedRoles.map((role) => ({
+                    roleId: role.id,
+                    userId: targetUserId
+                })),
+                skipDuplicates: true // Existing user-role pairs are ignored
+            });
+
+            return {
+                userId: targetUserId,
+                roles: requestedRoles.map((role) => ({
+                    id: role.id,
+                    name: role.name
+                }))
+            };
         });
     }
 }

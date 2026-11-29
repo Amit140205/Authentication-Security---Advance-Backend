@@ -75,6 +75,8 @@ model Role {
   id        String   @id @default(uuid())
   name      Roles    @unique
   createdAt DateTime @default(now())
+  isDeleted Boolean @default(false)
+  deletedAt DateTime?
 
   userRoles       UserRole[]
   rolePermissions RolePermission[]

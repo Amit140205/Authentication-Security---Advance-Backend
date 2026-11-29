@@ -1,9 +1,9 @@
-import { Role, User } from "../../../generated/prisma/index.js";
+import { User } from "../../../generated/prisma/index.js";
 import { AppError } from "../../utils/errors/AppError.js";
 import { IAdminRepository } from "./admin.interface.js";
 import { toAllRolesResponse, toRoleResponse } from "./admin.mapper.js";
-import { CreateRoleDTO, UpdateRolePermissionsDTO } from "./admin.schema.js";
-import { ReturnAllRolesType, ReturnRoleType, UpdatedRolePermissionsPayloadType } from "./admin.type.js";
+import { AssignRoleDTO, CreateRoleDTO, UpdateRolePermissionsDTO } from "./admin.schema.js";
+import { NewRoleReturnType, ReturnAllRolesType, ReturnRoleType, UpdatedRolePermissionsPayloadType } from "./admin.type.js";
 
 export class AdminService {
     constructor(private adminRepo: IAdminRepository) { }
@@ -43,7 +43,7 @@ export class AdminService {
     }
 
     async createRoleWithPermissions(data: CreateRoleDTO): Promise<{
-        role: Role;
+        role: NewRoleReturnType;
     }> {
         const { name, permissions } = data;
         const role = await this.adminRepo.createRoleWithPermissions(name, permissions);
@@ -63,5 +63,18 @@ export class AdminService {
         return {
             role: updatedRole
         };
+    }
+
+    async deleteRoleController(roleId: string): Promise<void> {
+        await this.adminRepo.deleteRole(roleId);
+    }
+
+    async assignRoleToUser(
+        targetUserId: string,
+        data: AssignRoleDTO,
+        actorUserId: string
+    ) {
+        const result = await this.adminRepo.assignRoleToUser(targetUserId, data.roleIds, actorUserId);
+        return result;
     }
 }

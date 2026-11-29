@@ -8,6 +8,10 @@ export const roleIdParamsSchema = z.object({
     roleId: z.uuid()
 }).strict();
 
+export const userIdParamsSchema = z.object({
+    userId: z.uuid()
+}).strict();
+
 export const createRoleSchema = z.object({
     name: z.enum(ALL_ROLES, "Invalid role name"),
 
@@ -33,5 +37,18 @@ export const updateRolePermissionsSchema = z.object({
         )
 }).strict();
 
+export const assignRoleSchema = z.object({
+    roleIds: z.array(z.uuid())
+        .min(1, "At least one role must be assigned")
+        .max(ALL_ROLES.length - 1, `Cannot assign more than ${ALL_ROLES.length - 1} roles`)
+        .refine(
+            (roleIds) => new Set(roleIds).size === roleIds.length,
+            {
+                "message": "Duplicate roles are not allowed"
+            }
+        )
+});
+
 export type CreateRoleDTO = z.infer<typeof createRoleSchema>;
 export type UpdateRolePermissionsDTO = z.infer<typeof updateRolePermissionsSchema>;
+export type AssignRoleDTO = z.infer<typeof assignRoleSchema>;

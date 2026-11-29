@@ -105,3 +105,17 @@ export type UpdatedRolePermissionsPayloadType = Prisma.RoleGetPayload<{
         };
     };
 }>;
+
+export type NewRoleReturnType = {
+    id: string;
+    name: string;
+    createdAt: Date;
+};
+
+export type UserRoleAssignReturnType = {
+    userId: string;
+    roles: {
+        id: string;
+        name: string;
+    }[];
+};
