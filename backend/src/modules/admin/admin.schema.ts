@@ -49,6 +49,11 @@ export const assignRoleSchema = z.object({
         )
 });
 
+export const revokeRoleSchema = z.object({
+    userId: z.uuid(),
+    roleId: z.uuid()
+}).strict();
+
 export type CreateRoleDTO = z.infer<typeof createRoleSchema>;
 export type UpdateRolePermissionsDTO = z.infer<typeof updateRolePermissionsSchema>;
 export type AssignRoleDTO = z.infer<typeof assignRoleSchema>;

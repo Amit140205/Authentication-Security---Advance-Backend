@@ -119,3 +119,39 @@ export type UserRoleAssignReturnType = {
         name: string;
     }[];
 };
+
+export type RevokeRoleToUserReturntype = {
+    userId: string;
+    existingRoles: {
+        role: {
+            id: string;
+            name: string;
+        };
+    }[];
+};
+
+export type UserWithPermissionsPayloadType = Prisma.UserGetPayload<{
+    select: {
+        id: true;
+        userRoles: {
+            select: {
+                role: {
+                    select: {
+                        id: true;
+                        name: true;
+                        rolePermissions: {
+                            select: {
+                                permission: {
+                                    select: {
+                                        id: true;
+                                        name: true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+        };
+    };
+}>;

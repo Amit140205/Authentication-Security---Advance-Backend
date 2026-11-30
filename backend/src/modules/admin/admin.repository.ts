@@ -4,7 +4,7 @@ import { AppError } from "../../utils/errors/AppError.js";
 import { ROLE_ASSIGNABLE_PERMISSIONS } from "./admin.constant.js";
 import { getAssignableRoles } from "./admin.helper.js";
 import { IAdminRepository } from "./admin.interface.js";
-import { AllRolesWithPayloadType, NewRoleReturnType, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType } from "./admin.type.js";
+import { AllRolesWithPayloadType, NewRoleReturnType, RevokeRoleToUserReturntype, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType, UserWithPermissionsPayloadType } from "./admin.type.js";
 
 export class AdminRepository implements IAdminRepository {
     async getAllUsers(): Promise<User[]> {
@@ -385,6 +385,138 @@ export class AdminRepository implements IAdminRepository {
                     name: role.name
                 }))
             };
+        });
+    }
+
+    async revokeRoleFromUser(
+        targetUserId: string,
+        targetRoleId: string,
+        actorUserId: string
+    ): Promise<RevokeRoleToUserReturntype> {
+        return await prisma.$transaction(async (tx) => {
+            const actorUserRoles = await tx.userRole.findMany({
+                where: {
+                    userId: actorUserId,
+                    role: {
+                        isDeleted: false
+                    }
+                },
+                select: {
+                    role: {
+                        select: {
+                            name: true
+                        }
+                    }
+                }
+            });
+
+            const actorRoles = actorUserRoles.map((userRole) => userRole.role.name);
+
+            const allowedRevocableRoles = getAssignableRoles(actorRoles);
+
+            if (allowedRevocableRoles.length === 0) {
+                throw new AppError(403, "Not allowed to revoke roles");
+            }
+
+            const targetUser = await tx.user.findUnique({
+                where: {
+                    id: targetUserId
+                },
+                select: {
+                    id: true,
+                    userRoles: {
+                        select: {
+                            roleId: true
+                        }
+                    }
+                }
+            });
+
+            if (!targetUser) {
+                throw new AppError(404, "Target user not found");
+            }
+
+            const hasRevocableRole = targetUser.userRoles.some((userRole) => userRole.roleId === targetRoleId);
+
+            if (!hasRevocableRole) {
+                throw new AppError(400, "Target user does not have this role");
+            }
+
+            const requestedRevocableRole = await tx.role.findUnique({
+                where: {
+                    id: targetRoleId,
+                    isDeleted: false
+                },
+                select: {
+                    id: true,
+                    name: true
+                }
+            });
+
+            if (!requestedRevocableRole) {
+                throw new AppError(404, "Role not found");
+            }
+
+            const hasPermissionToRevoke = allowedRevocableRoles.includes(requestedRevocableRole.name);
+
+            if (!hasPermissionToRevoke) {
+                throw new AppError(400, "Can not revoke this role");
+            }
+
+            await tx.userRole.deleteMany({
+                where: {
+                    userId: targetUserId,
+                    roleId: targetRoleId
+                }
+            });
+
+            return {
+                userId: targetUserId,
+                existingRoles: await tx.userRole.findMany({
+                    where: {
+                        userId: targetUserId
+                    },
+                    select: {
+                        role: {
+                            select: {
+                                id: true,
+                                name: true
+                            }
+                        }
+                    }
+                })
+            };
+        });
+    }
+
+    async getUserPermissions(userId: string): Promise<UserWithPermissionsPayloadType | null> {
+        return await prisma.user.findUnique({
+            where: {
+                id: userId
+            },
+            select: {
+                id: true,
+                userRoles: {
+                    select: {
+                        role: {
+                            select: {
+                                id: true,
+                                name: true,
+                                rolePermissions: {
+                                    select: {
+                                        permission: {
+                                            select: {
+                                                id: true,
+                                                name: true
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         });
     }
 }

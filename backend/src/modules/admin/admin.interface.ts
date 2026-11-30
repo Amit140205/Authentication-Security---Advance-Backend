@@ -1,5 +1,5 @@
 import { Permissions, Roles, User } from "../../../generated/prisma/index.js";
-import { AllRolesWithPayloadType, NewRoleReturnType, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType } from "./admin.type.js";
+import { AllRolesWithPayloadType, NewRoleReturnType, RevokeRoleToUserReturntype, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType, UserWithPermissionsPayloadType } from "./admin.type.js";
 
 export interface IAdminRepository {
     getAllUsers(): Promise<User[]>;
@@ -15,4 +15,8 @@ export interface IAdminRepository {
     deleteRole(roleId: string): Promise<void>;
 
     assignRoleToUser(targetUserId: string, targetRoleIds: string[], actorUserId: string): Promise<UserRoleAssignReturnType>;
+
+    revokeRoleFromUser(targetUserId: string, targetRoleId: string, actorUserId: string): Promise<RevokeRoleToUserReturntype>;
+
+    getUserPermissions(userId: string): Promise<UserWithPermissionsPayloadType | null>;
 }

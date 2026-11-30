@@ -73,5 +73,30 @@ export const assignRoleToUserController = catchAsync(async (req: Request, res: R
         success: true,
         message: "Role assigned to user successfully",
         data: result
-    })
+    });
+});
+
+export const revokeRoleFromUserController = catchAsync(async (req: Request, res: Response) => {
+    const result = await adminService.revokeRoleFromUser(
+        req.params?.userId as string,
+        req.params?.roleId as string,
+        req.user?.userId as string
+    );
+
+    sendResponse(res, 200, {
+        success: true,
+        message: "Role revoked from user successfully",
+        data: result
+    });
+});
+
+export const getUserPermissionsController = catchAsync(async (req: Request, res: Response) => {
+    const { userId } = req.params;
+    const result = await adminService.getUserPermissions(userId as string);
+
+    sendResponse(res, 200, {
+        success: true,
+        message: "User permissions fetched successfully",
+        data: result
+    });
 });

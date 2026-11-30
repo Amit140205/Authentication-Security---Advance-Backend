@@ -3,7 +3,7 @@ import { AppError } from "../../utils/errors/AppError.js";
 import { IAdminRepository } from "./admin.interface.js";
 import { toAllRolesResponse, toRoleResponse } from "./admin.mapper.js";
 import { AssignRoleDTO, CreateRoleDTO, UpdateRolePermissionsDTO } from "./admin.schema.js";
-import { NewRoleReturnType, ReturnAllRolesType, ReturnRoleType, UpdatedRolePermissionsPayloadType } from "./admin.type.js";
+import { NewRoleReturnType, ReturnAllRolesType, ReturnRoleType, RevokeRoleToUserReturntype, UpdatedRolePermissionsPayloadType } from "./admin.type.js";
 
 export class AdminService {
     constructor(private adminRepo: IAdminRepository) { }
@@ -54,7 +54,7 @@ export class AdminService {
     }
 
     async updateRolePermissions(roleId: string, data: UpdateRolePermissionsDTO): Promise<{
-        role: UpdatedRolePermissionsPayloadType | null
+        role: UpdatedRolePermissionsPayloadType | null;
     }> {
         const { permissions } = data;
 
@@ -76,5 +76,40 @@ export class AdminService {
     ) {
         const result = await this.adminRepo.assignRoleToUser(targetUserId, data.roleIds, actorUserId);
         return result;
+    }
+
+    async revokeRoleFromUser(
+        targetUserId: string,
+        targetRoleId: string,
+        actorUserId: string
+    ): Promise<RevokeRoleToUserReturntype> {
+        const result = await this.adminRepo.revokeRoleFromUser(targetUserId, targetRoleId, actorUserId);
+        return result;
+    }
+
+    async getUserPermissions(userId: string) {
+        const userWithPermissions = await this.adminRepo.getUserPermissions(userId);
+
+        if (!userWithPermissions) {
+            throw new AppError(404, "User not found");
+        }
+
+        const permissions = userWithPermissions.userRoles.flatMap((userRole) => (
+            userRole.role.rolePermissions.map((rolePermission) => ({ id: rolePermission.permission.id, name: rolePermission.permission.name }))
+        ));
+
+        const uniquePermissions = [
+            ...new Map(
+                permissions.map((permission) => [permission.id, permission])
+            ).values()
+        ];
+
+        return {
+            userId: userWithPermissions.id,
+            rolesCount: userWithPermissions.userRoles.map((userRole) => userRole.role.id).length,
+            roles: userWithPermissions.userRoles.map((userRole) => ({ id: userRole.role.id, name: userRole.role.name })),
+            permissionsCount: uniquePermissions.length,
+            permissions: uniquePermissions
+        };
     }
 }

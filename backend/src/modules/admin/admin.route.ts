@@ -2,9 +2,9 @@ import express from "express";
 import { authenticationMiddleware } from "../../utils/middlewares/authentication.middleware.js";
 import { authorizationMiddleware } from "../../utils/middlewares/authorization.middleware.js";
 import { Permissions } from "../../../generated/prisma/index.js";
-import { assignRoleToUserController, createRoleWithPermissionsController, deleteRoleController, getAllRolesController, getAllUsersController, getRoleByRoleIdController, updateRolePermissionsController } from "./admin.controller.js";
+import { assignRoleToUserController, createRoleWithPermissionsController, deleteRoleController, getAllRolesController, getAllUsersController, getRoleByRoleIdController, getUserPermissionsController, revokeRoleFromUserController, updateRolePermissionsController } from "./admin.controller.js";
 import { validate } from "../../utils/middlewares/validate.middleware.js";
-import { createRoleSchema, roleIdParamsSchema, updateRolePermissionsSchema, userIdParamsSchema, } from "./admin.schema.js";
+import { createRoleSchema, revokeRoleSchema, roleIdParamsSchema, updateRolePermissionsSchema, userIdParamsSchema, } from "./admin.schema.js";
 
 const router = express.Router();
 
@@ -54,6 +54,20 @@ router.route("/roles/user/:userId").post(
     authorizationMiddleware([Permissions.MANAGE_ROLES]),
     validate(userIdParamsSchema, "params"),
     assignRoleToUserController
+);
+
+router.route("/roles/user/:userId/revoke-role/:roleId").delete(
+    authenticationMiddleware,
+    authorizationMiddleware([Permissions.MANAGE_ROLES]),
+    validate(revokeRoleSchema, "params"),
+    revokeRoleFromUserController
+);
+
+router.route("/users/:userId/permissions").get(
+    authenticationMiddleware,
+    authorizationMiddleware([Permissions.MANAGE_ROLES]),
+    validate(userIdParamsSchema, "params"),
+    getUserPermissionsController
 );
 
 export default router;
