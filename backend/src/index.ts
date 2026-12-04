@@ -50,7 +50,8 @@ process.on("unhandledRejection", (reason) => {
 });
 
 //graceful shutdown
-// SIGINT and SIGTERM are operating system signals that tell a Node.js server to stop running, giving it a chance to finish active requests and clean up resources before exiting.
+// SIGINT and SIGTERM are operating system signals that tell a Node.js server to stop running, 
+// giving it a chance to finish active requests and clean up resources before exiting.
 
 // process.exit(0) signals that a program finished successfully,
 // while process.exit(1) signals that it terminated due to an error or failure.

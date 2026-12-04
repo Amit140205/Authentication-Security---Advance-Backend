@@ -24,6 +24,16 @@ export const getAllRolesController = catchAsync(async (_req: Request, res: Respo
     });
 });
 
+export const getAllPermissionsController = catchAsync(async (_req: Request, res: Response) => {
+    const result = await adminService.getAllPermissions();
+
+    sendResponse(res, 200, {
+        success: true,
+        message: "All permissions fetched successfully",
+        data: result
+    });
+});
+
 export const getRoleByRoleIdController = catchAsync(async (req: Request, res: Response) => {
     const { roleId } = req.params;
     const result = await adminService.getRoleByRoleId(roleId as string);
@@ -58,7 +68,7 @@ export const updateRolePermissionsController = catchAsync(async (req: Request, r
 
 export const deleteRoleController = catchAsync(async (req: Request, res: Response) => {
     const { roleId } = req.params;
-    await adminService.deleteRoleController(roleId as string);
+    await adminService.deleteRole(roleId as string);
 
     sendResponse(res, 200, {
         success: true,
@@ -97,6 +107,29 @@ export const getUserPermissionsController = catchAsync(async (req: Request, res:
     sendResponse(res, 200, {
         success: true,
         message: "User permissions fetched successfully",
+        data: result
+    });
+});
+
+export const getPermissionDetailsController = catchAsync(async (req: Request, res: Response) => {
+    const { permissionId } = req.params;
+    const result = await adminService.getPermissionDetails(permissionId as string);
+
+    sendResponse(res, 200, {
+        success: true,
+        message: "Permission details fetched successfully",
+        data: result
+    });
+});
+
+export const getUsersByPermissionController = catchAsync(async (req: Request, res: Response) => {
+    const { permissionId } = req.params;
+
+    const result = await adminService.getUsersByPermission(permissionId as string);
+
+    sendResponse(res, 200, {
+        success: true,
+        message: "Users with this permission fetched successfully",
         data: result
     });
 });

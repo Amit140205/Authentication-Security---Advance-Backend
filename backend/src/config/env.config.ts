@@ -20,7 +20,9 @@ const envSchema = z.object({
     REFRESH_TOKEN_SECRET: z.string(),
     REFRESH_TOKEN_EXPIRES_IN: z.string(),
     SUPER_ADMIN_EMAIL: z.email(),
-    SUPER_ADMIN_PASSWORD: z.string().min(8, "Admin password must be at least 8 characters long")
+    SUPER_ADMIN_PASSWORD: z.string().min(8, "Admin password must be at least 8 characters long"),
+    REDIS_HOST: z.string(),
+    REDIS_PORT: z.coerce.number()
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -2,9 +2,9 @@ import express from "express";
 import { authenticationMiddleware } from "../../utils/middlewares/authentication.middleware.js";
 import { authorizationMiddleware } from "../../utils/middlewares/authorization.middleware.js";
 import { Permissions } from "../../../generated/prisma/index.js";
-import { assignRoleToUserController, createRoleWithPermissionsController, deleteRoleController, getAllRolesController, getAllUsersController, getRoleByRoleIdController, getUserPermissionsController, revokeRoleFromUserController, updateRolePermissionsController } from "./admin.controller.js";
+import { assignRoleToUserController, createRoleWithPermissionsController, deleteRoleController, getAllPermissionsController, getAllRolesController, getAllUsersController, getPermissionDetailsController, getRoleByRoleIdController, getUserPermissionsController, getUsersByPermissionController, revokeRoleFromUserController, updateRolePermissionsController } from "./admin.controller.js";
 import { validate } from "../../utils/middlewares/validate.middleware.js";
-import { createRoleSchema, revokeRoleSchema, roleIdParamsSchema, updateRolePermissionsSchema, userIdParamsSchema, } from "./admin.schema.js";
+import { createRoleSchema, permissionIdParamsSchema, revokeRoleSchema, roleIdParamsSchema, updateRolePermissionsSchema, userIdParamsSchema, } from "./admin.schema.js";
 
 const router = express.Router();
 
@@ -20,11 +20,31 @@ router.route("/all-roles").get(
     getAllRolesController
 );
 
+router.route("/all-permissions").get(
+    authenticationMiddleware,
+    authorizationMiddleware([Permissions.MANAGE_ROLES]),
+    getAllPermissionsController
+);
+
 router.route("/roles/:roleId").get(
     authenticationMiddleware,
     authorizationMiddleware([Permissions.MANAGE_ROLES]),
     validate(roleIdParamsSchema, "params"),
     getRoleByRoleIdController
+);
+
+router.route("/permissions/:permissionId/roles").get(
+    authenticationMiddleware,
+    authorizationMiddleware([Permissions.MANAGE_ROLES]),
+    validate(permissionIdParamsSchema, "params"),
+    getPermissionDetailsController
+);
+
+router.route("/permissions/:permissionId/users").get(
+    authenticationMiddleware,
+    authorizationMiddleware([Permissions.MANAGE_ROLES]),
+    validate(permissionIdParamsSchema, "params"),
+    getUsersByPermissionController
 );
 
 router.route("/create-role").post(

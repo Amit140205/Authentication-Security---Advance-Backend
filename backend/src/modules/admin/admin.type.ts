@@ -145,12 +145,61 @@ export type UserWithPermissionsPayloadType = Prisma.UserGetPayload<{
                                     select: {
                                         id: true;
                                         name: true;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+}>;
+
+export type GetAllPermissionsPayloadType = Prisma.PermissionGetPayload<{
+    select: {
+        id: true;
+        name: true;
+    };
+}>;
+
+export type GetPermissionDetailsPayloadType = Prisma.PermissionGetPayload<{
+    select: {
+        id: true;
+        name: true;
+        rolePermissions: {
+            select: {
+                role: {
+                    select: {
+                        id: true;
+                        name: true;
+                    };
+                };
+            };
+        };
+    };
+}>;
+
+export type GetUsersByPermissionPayloadType = Prisma.PermissionGetPayload<{
+    select: {
+        id: true;
+        name: true;
+        rolePermissions: {
+            select: {
+                role: {
+                    select: {
+                        userRoles: {
+                            select: {
+                                user: {
+                                    select: {
+                                        id: true;
+                                        email: true;
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
             };
         };
     };

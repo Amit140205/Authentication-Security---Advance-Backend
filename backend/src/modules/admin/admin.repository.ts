@@ -4,7 +4,7 @@ import { AppError } from "../../utils/errors/AppError.js";
 import { ROLE_ASSIGNABLE_PERMISSIONS } from "./admin.constant.js";
 import { ensureIsRoleDeletable, ensureIsRoleEditable, getAssignableRoles } from "./admin.helper.js";
 import { IAdminRepository } from "./admin.interface.js";
-import { AllRolesWithPayloadType, NewRoleReturnType, RevokeRoleToUserReturntype, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType, UserWithPermissionsPayloadType } from "./admin.type.js";
+import { AllRolesWithPayloadType, GetAllPermissionsPayloadType, GetPermissionDetailsPayloadType, GetUsersByPermissionPayloadType, NewRoleReturnType, RevokeRoleToUserReturntype, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType, UserWithPermissionsPayloadType } from "./admin.type.js";
 
 export class AdminRepository implements IAdminRepository {
     async getAllUsers(): Promise<User[]> {
@@ -44,6 +44,10 @@ export class AdminRepository implements IAdminRepository {
         });
     }
 
+    async getAllPermissions(): Promise<GetAllPermissionsPayloadType[]> {
+        return await prisma.permission.findMany();
+    }
+
     async getRoleByRoleId(roleId: string): Promise<RoleWithPayloadType | null> {
         return await prisma.role.findUnique({
             where: {
@@ -77,6 +81,68 @@ export class AdminRepository implements IAdminRepository {
                             }
                         },
                         assignedAt: true
+                    }
+                }
+            }
+        });
+    }
+
+    async getPermissionDetails(permissionId: string): Promise<GetPermissionDetailsPayloadType | null> {
+        return await prisma.permission.findUnique({
+            where: {
+                id: permissionId
+            },
+            select: {
+                id: true,
+                name: true,
+                rolePermissions: {
+                    where: {
+                        role: {
+                            isDeleted: false
+                        }
+                    },
+                    select: {
+                        role: {
+                            select: {
+                                id: true,
+                                name: true
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    async getUsersByPermission(permissionId: string): Promise<GetUsersByPermissionPayloadType | null> {
+        return await prisma.permission.findUnique({
+            where: {
+                id: permissionId
+            },
+            select: {
+                id: true,
+                name: true,
+                rolePermissions: {
+                    where: {
+                        role: {
+                            isDeleted: false
+                        }
+                    },
+                    select: {
+                        role: {
+                            select: {
+                                userRoles: {
+                                    select: {
+                                        user: {
+                                            select: {
+                                                id: true,
+                                                email: true
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -495,6 +561,11 @@ export class AdminRepository implements IAdminRepository {
             select: {
                 id: true,
                 userRoles: {
+                    where: {
+                        role: {
+                            isDeleted: false
+                        }
+                    },
                     select: {
                         role: {
                             select: {

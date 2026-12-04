@@ -12,6 +12,10 @@ export const userIdParamsSchema = z.object({
     userId: z.uuid()
 }).strict();
 
+export const permissionIdParamsSchema = z.object({
+    permissionId: z.uuid()
+}).strict();
+
 export const createRoleSchema = z.object({
     name: z.enum(ALL_ROLES, "Invalid role name"),
 
