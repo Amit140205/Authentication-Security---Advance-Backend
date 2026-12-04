@@ -2,7 +2,7 @@ import { Permissions, Roles, User } from "../../../generated/prisma/index.js";
 import prisma from "../../lib/prisma.js";
 import { AppError } from "../../utils/errors/AppError.js";
 import { ROLE_ASSIGNABLE_PERMISSIONS } from "./admin.constant.js";
-import { getAssignableRoles } from "./admin.helper.js";
+import { ensureIsRoleDeletable, ensureIsRoleEditable, getAssignableRoles } from "./admin.helper.js";
 import { IAdminRepository } from "./admin.interface.js";
 import { AllRolesWithPayloadType, NewRoleReturnType, RevokeRoleToUserReturntype, RoleWithPayloadType, UpdatedRolePermissionsPayloadType, UserRoleAssignReturnType, UserWithPermissionsPayloadType } from "./admin.type.js";
 
@@ -164,7 +164,8 @@ export class AdminRepository implements IAdminRepository {
                 },
                 select: {
                     id: true,
-                    name: true
+                    name: true,
+                    isSystem: true
                 }
             });
 
@@ -172,9 +173,7 @@ export class AdminRepository implements IAdminRepository {
                 throw new AppError(404, "Role not found");
             }
 
-            if (existingRole.name === "SUPER_ADMIN") {
-                throw new AppError(400, "SUPER ADMIN role permissions cannot be modified");
-            }
+            ensureIsRoleEditable({ isSystem: existingRole.isSystem });
 
             const allowedPermissions = ROLE_ASSIGNABLE_PERMISSIONS[existingRole.name];
 
@@ -253,6 +252,7 @@ export class AdminRepository implements IAdminRepository {
                 },
                 select: {
                     name: true,
+                    isSystem: true,
                     _count: {
                         select: {
                             userRoles: true
@@ -265,9 +265,7 @@ export class AdminRepository implements IAdminRepository {
                 throw new AppError(404, "Role not found");
             }
 
-            if (existingRole.name === "SUPER_ADMIN" || existingRole.name === "ADMIN") {
-                throw new AppError(400, "SUPER_ADMIN or ADMIN role cannot be deleted");
-            }
+            ensureIsRoleDeletable({ isSystem: existingRole.isSystem });
 
             if (existingRole._count.userRoles > 0) {
                 throw new AppError(400, "Role assigned to user");

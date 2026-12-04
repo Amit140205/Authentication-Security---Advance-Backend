@@ -19,6 +19,11 @@ export const authorizationMiddleware = (requiredPermissions: Permissions[]) => {
                 },
                 include: {
                     userRoles: {
+                        where: {
+                            role: {
+                                isDeleted: false
+                            }
+                        },
                         include: {
                             role: {
                                 include: {

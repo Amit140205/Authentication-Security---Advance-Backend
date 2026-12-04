@@ -42,9 +42,12 @@ async function main() {
             where: {
                 name: Roles.SUPER_ADMIN
             },
-            update: {},
+            update: {
+                isSystem: true
+            },
             create: {
-                name: Roles.SUPER_ADMIN
+                name: Roles.SUPER_ADMIN,
+                isSystem: true
             }
         });
 
@@ -74,7 +77,7 @@ async function main() {
             });
         }
 
-        // create initial admin user
+        // create initial super admin user
         const existingSuperAdmin = await tx.user.findUnique({
             where: {
                 email: env.SUPER_ADMIN_EMAIL
@@ -99,7 +102,7 @@ async function main() {
             logger.info("Super Admin user already exists");
         }
 
-        // assign admin role to user
+        // assign super admin role to user
         await tx.userRole.upsert({
             where: {
                 userId_roleId: {
