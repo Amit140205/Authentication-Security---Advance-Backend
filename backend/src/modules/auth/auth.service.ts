@@ -1,13 +1,14 @@
 // import { logger } from "../../config/logger.config.js";
 import { Permissions, Roles } from "../../../generated/prisma/index.js";
 import { AppError } from "../../utils/errors/AppError.js";
-import { generateSessionId, hashRefreshToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "../../utils/helpers/jwt.helper.js";
+import { hashRefreshToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "../../utils/helpers/jwt.helper.js";
 import { comparePassword, hashPassword } from "../../utils/helpers/password.helper.js";
 import { JWTPayload } from "../../utils/types/types.js";
+import { createAuthSession } from "./auth.helper.js";
 import { IAuthRepository } from "./auth.interface.js";
 import { toUserResponse } from "./auth.mapper.js";
 import { LoginUserDTO, RegisterUserDTO } from "./auth.schema.js";
-import { UserResponseType } from "./auth.types.js";
+import { UserResponseType } from "./auth.type.js";
 
 export class AuthService {
     constructor(private authRepo: IAuthRepository) { }
@@ -28,19 +29,7 @@ export class AuthService {
 
         const newUser = await this.authRepo.createUser({ email, passwordHash: hashedPassword });
 
-        const sessionId = generateSessionId();
-
-        const accessToken = signAccessToken({
-            userId: newUser.id,
-            sessionId
-        });
-
-        const refreshToken = signRefreshToken({
-            userId: newUser.id,
-            sessionId
-        });
-
-        const hashedRefreshToken = hashRefreshToken(refreshToken);
+        const { sessionId, accessToken, refreshToken, hashedRefreshToken } = createAuthSession(newUser.id);
 
         await this.authRepo.createSession({
             id: sessionId,
@@ -76,19 +65,7 @@ export class AuthService {
             throw new AppError(401, "Invalid credentials");
         }
 
-        const sessionId = generateSessionId();
-
-        const accessToken = signAccessToken({
-            userId: existingUser.id,
-            sessionId
-        });
-
-        const refreshToken = signRefreshToken({
-            userId: existingUser.id,
-            sessionId
-        });
-
-        const hashedRefreshToken = hashRefreshToken(refreshToken);
+        const { sessionId, accessToken, refreshToken, hashedRefreshToken } = createAuthSession(existingUser.id);
 
         await this.authRepo.createSession({
             id: sessionId,

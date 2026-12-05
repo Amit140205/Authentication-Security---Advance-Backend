@@ -22,7 +22,10 @@ const envSchema = z.object({
     SUPER_ADMIN_EMAIL: z.email(),
     SUPER_ADMIN_PASSWORD: z.string().min(8, "Admin password must be at least 8 characters long"),
     REDIS_HOST: z.string(),
-    REDIS_PORT: z.coerce.number()
+    REDIS_PORT: z.coerce.number(),
+    GOOGLE_CLIENT_ID: z.string(),
+    GOOGLE_CLIENT_SECRET: z.string(),
+    GOOGLE_REDIRECT_URI: z.string()
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

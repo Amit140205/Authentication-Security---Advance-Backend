@@ -44,11 +44,26 @@ model User {
   updatedAt       DateTime     @updatedAt
 
   // relation
-  sessions  Session[]
-  userRoles UserRole[]
+  sessions     Session[]
+  userRoles    UserRole[]
+  authAccounts AuthAccount[]
 
   //index 
   @@index([email])
+}
+
+model AuthAccount {
+  id                String       @id @default(uuid())
+  userId            String
+  provider          AuthProvider
+  providerAccountId String
+  createdAt         DateTime     @default(now())
+
+  // relation
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Session {
