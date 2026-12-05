@@ -34,9 +34,12 @@ app.get("/health", (_req, res: Response) => {
 
 import authRouter from "./modules/auth/auth.route.js";
 import adminRouter from "./modules/admin/admin.route.js";
+import oAuthRouter from "./modules/auth/oAuth/oAuth.route.js";
+
 
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/admin", adminRouter);
+app.use("/api/v1/oAuth", oAuthRouter);
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
     next(new AppError(404, `Cannot find ${req.originalUrl} on this server`));
