@@ -2,9 +2,10 @@ import { AuthProvider } from "../../../../generated/prisma/index.js";
 import { env } from "../../../config/env.config.js";
 import { googleClient } from "../../../lib/google.js";
 import { AppError } from "../../../utils/errors/AppError.js";
+import { generateOAuthState } from "../../../utils/helpers/cookie.helper.js";
+import { createAuthSession } from "../auth.helper.js";
 import { IAuthRepository } from "../auth.interface.js";
 import { UserResponseType } from "../auth.type.js";
-import { generateOAuthState } from "./oAuth.helper.js";
 import { IOAuthRepository } from "./oAuth.interface.js";
 import { GoogleProfileDTO } from "./oAuth.type.js";
 
@@ -122,13 +123,26 @@ export class OAuthService {
         return user;
     }
 
-    async handleGoogleCallback(code: string) {
+    async handleGoogleCallback(code: string, userAgent: string, ipAddress: string) {
         const googleUserProfile = await this.exchangeCodeForGoogleUserProfile(code);
 
         const user = await this.findOrCreateGoogleUser(googleUserProfile);
 
+        const { sessionId, accessToken, refreshToken, hashedRefreshToken } = createAuthSession(user.id);
+
+        await this.authRepo.createSession({
+            id: sessionId,
+            userId: user.id,
+            refreshTokenHash: hashedRefreshToken,
+            userAgent,
+            ipAddress,
+            expiredAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        });
+
         return {
-            user
+            user,
+            accessToken,
+            refreshToken
         };
     }
 }

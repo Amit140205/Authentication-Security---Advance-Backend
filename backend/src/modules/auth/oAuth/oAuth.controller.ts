@@ -2,7 +2,8 @@ import { Request, Response } from "express";
 import { catchAsync } from "../../../utils/helpers/catchAsync.helper.js";
 import { oAuthService } from "./oAuth.container.js";
 import { sendResponse } from "../../../utils/helpers/sendResponse.helper.js";
-import { clearOAuthStateCookie, OAUTH_STATE_COOKIE_NAME, setOAuthStateCookie } from "./oAuth.helper.js";
+import { clearOAuthStateCookie, OAUTH_STATE_COOKIE_NAME, setCookies, setOAuthStateCookie } from "../../../utils/helpers/cookie.helper.js";
+import { env } from "../../../config/env.config.js";
 
 export const getGoogleOAuthUrlController = catchAsync(async (_req: Request, res: Response) => {
     // in this approach, we are directly sending google oAuth url,
@@ -45,11 +46,13 @@ export const googleCallbackController = catchAsync(async (req: Request, res: Res
 
     clearOAuthStateCookie(res);
 
-    const result = await oAuthService.handleGoogleCallback(code as string);
+    const result = await oAuthService.handleGoogleCallback(
+        code as string,
+        req.headers["user-agent"] as string,
+        req.ip as string
+    );
 
-    sendResponse(res, 200, {
-        success: true,
-        message: "Google callback received successfully",
-        data: result
-    });
+    setCookies(res, result.refreshToken);
+
+    res.redirect(`${env.FRONTEND_URL}/auth/callback`);
 });
