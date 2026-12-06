@@ -1,10 +1,18 @@
+import { AuthProvider } from "../../../../generated/prisma/index.js";
+import { env } from "../../../config/env.config.js";
 import { googleClient } from "../../../lib/google.js";
 import { AppError } from "../../../utils/errors/AppError.js";
+import { IAuthRepository } from "../auth.interface.js";
+import { UserResponseType } from "../auth.type.js";
 import { generateOAuthState } from "./oAuth.helper.js";
 import { IOAuthRepository } from "./oAuth.interface.js";
+import { GoogleProfileDTO } from "./oAuth.type.js";
 
 export class OAuthService {
-    constructor(private oAuthRepo: IOAuthRepository) { }
+    constructor(
+        private oAuthRepo: IOAuthRepository,
+        private authRepo: IAuthRepository
+    ) { }
 
     generateGoogleUrl(): { url: string; state: string; } {
 
@@ -42,7 +50,85 @@ export class OAuthService {
         }
     }
 
+    async exchangeCodeForGoogleUserProfile(code: string): Promise<GoogleProfileDTO> {
+        const { tokens } = await googleClient.getToken(code);
+
+        if (!tokens.id_token) {
+            throw new AppError(401, "Google does not return Id token");
+        }
+
+        const ticket = await googleClient.verifyIdToken({
+            idToken: tokens.id_token,
+            audience: env.GOOGLE_CLIENT_ID
+        });
+
+        const payload = ticket.getPayload();
+
+        if (!payload) {
+            throw new AppError(401, "Failed to retrieve google profile");
+        }
+
+        if (!payload.sub) {
+            throw new AppError(401, "Google account identifier missing");
+        }
+
+        if (!payload.email) {
+            throw new AppError(401, "Google email missing");
+        }
+
+        return {
+            providerAccountId: payload.sub,
+            email: payload.email,
+            emailVerified: payload.email_verified || false,
+            name: payload.name,
+            picture: payload.picture
+        };
+    }
+
+    async findOrCreateGoogleUser(googleUserProfile: GoogleProfileDTO): Promise<UserResponseType> {
+        // auth account already exists
+        const existingAuthAccount = await this.oAuthRepo.findOAuthAccount(AuthProvider.GOOGLE, googleUserProfile.providerAccountId);
+
+        if (existingAuthAccount) {
+            return existingAuthAccount.user;
+        }
+
+        // user exists, but auth account not linked
+        const existingUser = await this.authRepo.findUserByEmail(googleUserProfile.email);
+
+        if (existingUser) {
+            if (!googleUserProfile.emailVerified) {
+                throw new AppError(401, "Google email is not verified");
+            }
+
+            const updatedUser = await this.oAuthRepo.linkAuthAccount({
+                userId: existingUser.id,
+                provider: AuthProvider.GOOGLE,
+                providerAccountId: googleUserProfile.providerAccountId,
+                isEmailVerified: googleUserProfile.emailVerified
+            });
+
+            return updatedUser;
+        }
+
+        // fresh account using google oAuth
+        const user = await this.oAuthRepo.createUserAndAuthAccount({
+            email: googleUserProfile.email,
+            isEmailVerified: googleUserProfile.emailVerified,
+            provider: AuthProvider.GOOGLE,
+            providerAccountId: googleUserProfile.providerAccountId
+        });
+
+        return user;
+    }
+
     async handleGoogleCallback(code: string) {
-        return code;
+        const googleUserProfile = await this.exchangeCodeForGoogleUserProfile(code);
+
+        const user = await this.findOrCreateGoogleUser(googleUserProfile);
+
+        return {
+            user
+        };
     }
 }

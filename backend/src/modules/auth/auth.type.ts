@@ -2,7 +2,7 @@ import { AuthProvider, Prisma } from "../../../generated/prisma/index.js";
 
 export type createUserType = {
     email: string;
-    passwordHash: string;
+    passwordHash?: string;
 };
 
 export type UserResponseType = {
