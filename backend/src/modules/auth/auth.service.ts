@@ -1,5 +1,6 @@
 // import { logger } from "../../config/logger.config.js";
 import { Permissions, Roles } from "../../../generated/prisma/index.js";
+import { loginLockoutService } from "../../services/security/login-lockout.service.js";
 import { AppError } from "../../utils/errors/AppError.js";
 import { hashRefreshToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "../../utils/helpers/jwt.helper.js";
 import { comparePassword, hashPassword } from "../../utils/helpers/password.helper.js";
@@ -47,23 +48,63 @@ export class AuthService {
         };
     }
 
+    // Login flow
+
+    //     Receive credentials
+    //       |
+    // Check whether login is locked
+    //       |
+    //    Locked?
+    //    /    \
+    //  Yes     No
+    //   |       |
+    // 429    Find user
+    //           |
+    //      Verify password
+    //           |
+    //      Record failure
+    //           |
+    //      Successful login
+
     async loginUser(data: LoginUserDTO, userAgent: string, ipAddress: string): Promise<{
         user: UserResponseType;
         accessToken: string;
         refreshToken: string;
     }> {
+
+        // Progressive Login lockout
+        // prevent brute force attacks
+
         const { email, password } = data;
+
+        // // check lock
+        const lockStatus = await loginLockoutService.checkLock(email, ipAddress);
+
+        if (lockStatus.locked) {
+            throw new AppError(429, `Too many login attempts. Try again after ${lockStatus.ttl} seconds`);
+        }
+
         const existingUser = await this.authRepo.findUserByEmail(email);
 
         if (!existingUser || !existingUser.passwordHash) {
+            // tracking failure attempts
+            await loginLockoutService.recordFailure(email, ipAddress);
+
             throw new AppError(401, "Invalid credentials");
         }
 
         const isPasswordCorrect = await comparePassword(password, existingUser.passwordHash);
 
         if (!isPasswordCorrect) {
+            // tracking failure attempts
+            await loginLockoutService.recordFailure(email, ipAddress);
+
             throw new AppError(401, "Invalid credentials");
         }
+
+        // if everything goes fine
+        // remove the lock (means clearning the redis cache)
+        await loginLockoutService.clearPairFailures(email, ipAddress);
 
         const { sessionId, accessToken, refreshToken, hashedRefreshToken } = createAuthSession(existingUser.id);
 

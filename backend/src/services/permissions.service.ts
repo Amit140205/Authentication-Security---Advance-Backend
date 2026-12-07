@@ -3,7 +3,7 @@ import prisma from "../lib/prisma.js";
 import { redis } from "../lib/redis.js";
 
 class PermissionsService {
-    private readonly CACHE_TTL = 60 * 60; // 1 hour
+    private readonly CACHE_TTL = 60 * 60; // 1 hour (3600 secs)
 
     private getCacheKey(userId: string): string {
         return `permissions:${userId}`;
