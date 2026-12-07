@@ -6,23 +6,36 @@ import cookieParser from "cookie-parser";
 import { globalErrorHandler } from "./utils/middlewares/error.middleware.js";
 import { AppError } from "./utils/errors/AppError.js";
 import { requestLogger } from "./utils/middlewares/request.logger.middleware.js";
+import { globalRateLimiter } from "./utils/middlewares/rate-limit/global-rate-limit.middleware.js";
 
 export const app = express();
 
-// app.set("trust proxy", 1);
+// app.set("trust proxy", 1); // only in production if we are using nginx, AWS etc as proxy server
+// otherwise express might identify the proxies IP address instead of actual client's IP address
+
 app.use(helmet());
-app.use(cors({
-    origin: env.FRONTEND_URL,
-    credentials: true
-}));
-// limited payload
-app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
+
+// global rate-limit (IP address based fixed window rate-limiting)
+app.use(globalRateLimiter);
 
 // request logger
 app.use(requestLogger);
 
+// cors
+app.use(cors({
+    origin: env.FRONTEND_URL,
+    credentials: true
+}));
+
+// limited payload
+app.use(express.json({ limit: "10kb" }));
+
+app.use(express.urlencoded({ extended: true }));
+
+// for cookies
+app.use(cookieParser());
+
+// health check
 app.get("/health", (_req, res: Response) => {
     return res.status(200).json({
         success: true,

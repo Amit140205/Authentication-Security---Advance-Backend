@@ -11,16 +11,19 @@ import {
 import { loginUserSchema, registerUserSchema } from "./auth.schema.js";
 import { validate } from "../../utils/middlewares/validate.middleware.js";
 import { authenticationMiddleware } from "../../utils/middlewares/authentication.middleware.js";
+import { loginRateLimiter } from "../../utils/middlewares/rate-limit/login-rate-limit.middleware.js";
+import { registerRateLimiter } from "../../utils/middlewares/rate-limit/register-rate-limit.middleware.js";
+import { refreshTokenRateLimiter } from "../../utils/middlewares/rate-limit/refreshToken-rate-limit.middleware.js";
 
 const router = express.Router();
 
-router.route("/register").post(validate(registerUserSchema), registerUserController);
+router.route("/register").post(registerRateLimiter, validate(registerUserSchema), registerUserController);
 
-router.route("/login").post(validate(loginUserSchema), loginUserController);
+router.route("/login").post(loginRateLimiter, validate(loginUserSchema), loginUserController);
 
 router.route("/me").get(authenticationMiddleware, loggedInUserController);
 
-router.route("/refresh-token").post(refreshSessionController);
+router.route("/refresh-token").post(refreshTokenRateLimiter, refreshSessionController);
 
 router.route("/logout").post(logoutController);
 
