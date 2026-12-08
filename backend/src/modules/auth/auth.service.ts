@@ -1,6 +1,7 @@
 // import { logger } from "../../config/logger.config.js";
 import { Permissions, Roles } from "../../../generated/prisma/index.js";
 import { loginLockoutService } from "../../services/security/login-lockout.service.js";
+import { refreshProtectionService } from "../../services/security/refresh-protection.service.js";
 import { AppError } from "../../utils/errors/AppError.js";
 import { hashRefreshToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "../../utils/helpers/jwt.helper.js";
 import { comparePassword, hashPassword } from "../../utils/helpers/password.helper.js";
@@ -143,6 +144,9 @@ export class AuthService {
         };
     }
 
+    // Refresh Token Abuse protection
+    // handle concurrent requests (prevent race condition)
+
     async refreshSession(refreshToken: string, userAgent: string, ipAddress: string): Promise<{
         accessToken: string;
         refreshToken: string;
@@ -161,63 +165,80 @@ export class AuthService {
 
         const { userId, sessionId } = decoded;
 
-        const session = await this.authRepo.findSessionBySessionId(sessionId);
+        // acquire lock
+        await refreshProtectionService.acquireRefreshLock(sessionId);
 
-        if (!session) {
-            throw new AppError(401, "Session not found");
+        try {
+            const session = await this.authRepo.findSessionBySessionId(sessionId);
+    
+            if (!session) {
+                throw new AppError(401, "Session not found");
+            }
+    
+            // validate the session
+            refreshProtectionService.validateSession(userId, {
+                isRevoked: session.isRevoked,
+                expiredAt: session.expiredAt,
+                userId: session.userId
+            });
+    
+            // logging - suspicious refresh based on userAgent
+            if (userAgent && session.userAgent && session.userAgent !== userAgent) {
+                refreshProtectionService.logSuspiciousRefresh({
+                    userId,
+                    sessionId,
+                    previousUserAgent: session.userAgent,
+                    currentUserAgent: userAgent
+                });
+            }
+    
+            const hashedRefreshToken = hashRefreshToken(refreshToken);
+    
+            const isHashedRefreshTokenValid = hashedRefreshToken === session.refreshTokenHash;
+    
+            // refresh token reuse detected
+            if (!isHashedRefreshTokenValid) {
+                await this.authRepo.revokeAllUserSession(userId);
+    
+                // logging - refresh token is reused
+                refreshProtectionService.logRefreshReuse({ userId, sessionId });
+    
+                throw new AppError(401, "Refresh token reuse detected");
+            }
+    
+            const newAccessToken = signAccessToken({
+                userId,
+                sessionId
+            });
+    
+            const newRefreshToken = signRefreshToken({
+                userId,
+                sessionId
+            });
+    
+            const hashedNewRefreshToken = hashRefreshToken(newRefreshToken);
+    
+            const isRotated = await this.authRepo.updateSession(sessionId, hashedRefreshToken, userId, {
+                refreshTokenHash: hashedNewRefreshToken,
+                userAgent,
+                ipAddress,
+                expiredAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+            });
+    
+            // atomicity
+            // If update failed, another request may have already rotated this refresh token
+            if (!isRotated) {
+                throw new AppError(401, "Refresh token already used or invalid");
+            }
+    
+            return {
+                accessToken: newAccessToken,
+                refreshToken: newRefreshToken
+            };
+        } finally {
+            // release lock
+            await refreshProtectionService.releaseRefreshLock(sessionId);
         }
-
-        if (session.userId !== userId) {
-            throw new AppError(401, "Invalid session");
-        }
-
-        if (session.isRevoked) {
-            throw new AppError(401, "Session revoked");
-        }
-
-        if (session.expiredAt <= new Date()) {
-            throw new AppError(401, "Session expired");
-        }
-
-        const hashedRefreshToken = hashRefreshToken(refreshToken);
-
-        const isHashedRefreshTokenValid = hashedRefreshToken === session.refreshTokenHash;
-
-        // refresh token reuse detected
-        if (!isHashedRefreshTokenValid) {
-            await this.authRepo.revokeAllUserSession(userId);
-            throw new AppError(401, "Refresh token reuse detected");
-        }
-
-        const newAccessToken = signAccessToken({
-            userId,
-            sessionId
-        });
-
-        const newRefreshToken = signRefreshToken({
-            userId,
-            sessionId
-        });
-
-        const hashedNewRefreshToken = hashRefreshToken(newRefreshToken);
-
-        const isRotated = await this.authRepo.updateSession(sessionId, hashedRefreshToken, userId, {
-            refreshTokenHash: hashedNewRefreshToken,
-            userAgent,
-            ipAddress,
-            expiredAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-        });
-
-        // atomicity
-        // If update failed, another request may have already rotated this refresh token
-        if (!isRotated) {
-            throw new AppError(401, "Refresh token already used or invalid");
-        }
-
-        return {
-            accessToken: newAccessToken,
-            refreshToken: newRefreshToken
-        };
     }
 
     async logout(refreshToken: string): Promise<boolean> {
