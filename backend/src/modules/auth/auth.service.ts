@@ -20,11 +20,15 @@ export class AuthService {
         accessToken: string;
         refreshToken: string;
     }> {
-        const { email, password } = data;
+        const { email, password, confirmPassword } = data;
         const existingUser = await this.authRepo.findUserByEmail(email);
 
         if (existingUser) {
             throw new AppError(400, "User with this email already exists!");
+        }
+
+        if (password !== confirmPassword) {
+            throw new AppError(400, "Confirm password must match the password above")
         }
 
         const hashedPassword = await hashPassword(password);

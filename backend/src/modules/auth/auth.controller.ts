@@ -4,8 +4,14 @@ import { sendResponse } from "../../utils/helpers/sendResponse.helper.js";
 import { catchAsync } from "../../utils/helpers/catchAsync.helper.js";
 import { clearCookie, setCookies } from "../../utils/helpers/cookie.helper.js";
 import { JWTPayload } from "../../utils/types/types.js";
+import { captchaService } from "../../services/security/captcha.service.js";
+import { RegisterUserDTO } from "./auth.schema.js";
 
 export const registerUserController = catchAsync(async (req: Request, res: Response) => {
+    const data = req.body as RegisterUserDTO;
+    // captcha verification
+    await captchaService.verifyCloudflareTurnstileToken(data.captchaToken, req.ip as string);
+
     const result = await authService.registerUser(req.body, req.headers["user-agent"] as string, req.ip as string);
 
     setCookies(res, result.refreshToken);
@@ -21,6 +27,13 @@ export const registerUserController = catchAsync(async (req: Request, res: Respo
 });
 
 export const loginUserController = catchAsync(async (req: Request, res: Response) => {
+    // for login, we are not directly putting captcha for every requests
+    // after 3-4 failed attempts, we can enforce that
+
+    // this is because, we already have
+    // - login rate limiter
+    // - progressive login lockouts
+    // - account enumeration protection
     const result = await authService.loginUser(req.body, req.headers["user-agent"] as string, req.ip as string);
 
     setCookies(res, result.refreshToken);

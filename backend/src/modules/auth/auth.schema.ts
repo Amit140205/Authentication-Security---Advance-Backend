@@ -5,7 +5,8 @@ export const registerUserSchema = z.object({
     password: z.string()
         .min(6, "Password must be at least 6 characters long")
         .max(12, "Password too long"),
-    confirmPassword: z.string()
+    confirmPassword: z.string(),
+    captchaToken: z.string()
 }).refine(
     (data) => data.password === data.confirmPassword,
     {

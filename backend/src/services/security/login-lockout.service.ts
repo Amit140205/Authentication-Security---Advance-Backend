@@ -110,12 +110,12 @@ export class LoginLockoutService {
 
         await Promise.all(lockOperations);
 
-        console.table([pairAttempts,
-            emailAttempts,
-            ipAttempts,
-            pairLockDuration,
-            emailLockDuration,
-            ipLockDuration])
+        // console.table([pairAttempts,
+        //     emailAttempts,
+        //     ipAttempts,
+        //     pairLockDuration,
+        //     emailLockDuration,
+        //     ipLockDuration])
 
         return {
             pairAttempts,

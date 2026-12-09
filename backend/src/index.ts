@@ -2,6 +2,7 @@ import { app } from "./app.js";
 import { env } from "./config/env.config.js";
 import { logger } from "./config/logger.config.js";
 import prisma from "./lib/prisma.js";
+import { redis } from "./lib/redis.js";
 
 const PORT = env.PORT;
 
@@ -19,19 +20,34 @@ const PORT = env.PORT;
 // startServer();
 
 // better approach
+
 const server = app.listen(PORT, () => {
     logger.info(`Server is running on port ${PORT}`);
 });
 
+let isShutdown = false;
+
 const gracefulShutdown = async (signal: string) => {
+    if (isShutdown) return;
+
+    isShutdown = true;
+
     logger.info(`${signal} received. Shutting down gracefully`);
 
     server.close(async () => {
-        await prisma.$disconnect();
-
-        logger.info("Database disconnected");
-
-        process.exit(0);
+        try {
+            await Promise.all([
+                prisma.$disconnect(),
+                redis.quit()
+            ]);
+    
+            logger.info("Database disconnected");
+    
+            process.exit(0);
+        } catch (error) {
+            logger.error(error);
+            process.exit(1);
+        }
     });
 };
 
@@ -50,7 +66,7 @@ process.on("unhandledRejection", (reason) => {
 });
 
 //graceful shutdown
-// SIGINT and SIGTERM are operating system signals that tell a Node.js server to stop running, 
+// SIGINT and SIGTERM are operating system signals that tell a Node.js server to stop running,
 // giving it a chance to finish active requests and clean up resources before exiting.
 
 // process.exit(0) signals that a program finished successfully,
