@@ -66,6 +66,7 @@ export const registerUser = async (registrationData: {
 export const loginUser = async (loginData: {
     email: string;
     password: string;
+    captchaToken?: string;
 }) => {
     const result = await apiClient.post("/api/v1/auth/login", loginData);
     const { success, message, data } = result.data;

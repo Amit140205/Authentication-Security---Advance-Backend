@@ -10,15 +10,15 @@ import { redis } from "../../lib/redis.js";
 export class LoginLockoutService {
     private FAILURE_WINDOW = 24 * 60 * 60;
 
-    private getPairFailureKey(email: string, ip: string) {
+    getPairFailureKey(email: string, ip: string) {
         return `login_fail:pair:${ip}:${email}`;
     }
 
-    private getEmailFailureKey(email: string) {
+    getEmailFailureKey(email: string) {
         return `login_fail:email:${email}`;
     }
 
-    private getIpFailureKey(ip: string) {
+    getIpFailureKey(ip: string) {
         return `login_fail:ip:${ip}`;
     }
 

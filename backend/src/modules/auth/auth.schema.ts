@@ -17,7 +17,8 @@ export const registerUserSchema = z.object({
 
 export const loginUserSchema = z.object({
     email: z.email("Invalid email").trim().toLowerCase(),
-    password: z.string()
+    password: z.string(),
+    captchaToken: z.string().optional()
 });
 
 export type RegisterUserDTO = z.infer<typeof registerUserSchema>;

@@ -1,7 +1,9 @@
 import { env } from "../../config/env.config.js";
 import { logger } from "../../config/logger.config.js";
+import { redis } from "../../lib/redis.js";
 import { AppError } from "../../utils/errors/AppError.js";
 import { CloudflareTurnstileVerificationResponse } from "../services.type.js";
+import { loginLockoutService } from "./login-lockout.service.js";
 
 class CaptchaService {
     async verifyCloudflareTurnstileToken(token: string, ipAddress?: string): Promise<void> {
@@ -64,12 +66,26 @@ class CaptchaService {
         }
     }
 
-    // async requireCaptcha(
-    //     email: string,
-    //     ipAddress: string
-    // ): Promise<boolean> {
+    async requireCaptcha(
+        email: string,
+        ipAddress: string
+    ): Promise<boolean> {
+        const pairFailureKey = loginLockoutService.getPairFailureKey(email, ipAddress);
+        const emailFailureKey = loginLockoutService.getEmailFailureKey(email);
+        const ipFailureKey = loginLockoutService.getIpFailureKey(ipAddress);
 
-    // }
+        const [
+            pairAttempts,
+            emailAttempts,
+            ipAttempts
+        ] = await Promise.all([
+            redis.get(pairFailureKey),
+            redis.get(emailFailureKey),
+            redis.get(ipFailureKey)
+        ]);
+
+        return Number(pairAttempts || 0) >= 3 || Number(emailAttempts || 0) >= 3 || Number(ipAttempts || 0) >= 3;
+    }
 }
 
 export const captchaService = new CaptchaService();

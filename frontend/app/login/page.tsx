@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import GoogleLoginButton from "@/components/custom/GoogleLoginButton";
 
@@ -16,6 +16,7 @@ import {
 import axios from "axios";
 import { loginUser } from "@/utils/api";
 import { useRouter } from "next/navigation";
+import { Turnstile, TurnstileInstance } from "@marsidev/react-turnstile";
 
 function LoginPage() {
   const [email, setEmail] = useState<string>("");
@@ -23,6 +24,13 @@ function LoginPage() {
 
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
+
+  // captcha
+  const [captchaToken, setCaptchaToken] = useState<string>("");
+  const [captchaLoaded, setCaptchaLoaded] = useState<boolean>(false);
+  const [captchaRequired, setCaptchaRequired] = useState<boolean>(false);
+
+  const cloudflareTurnstileRef = useRef<TurnstileInstance>(null);
 
   const router = useRouter();
 
@@ -35,7 +43,8 @@ function LoginPage() {
     try {
       const { success, message, accessToken } = await loginUser({
         email,
-        password
+        password,
+        ...(captchaToken && { captchaToken })
       });
 
       if (!success) {
@@ -50,12 +59,22 @@ function LoginPage() {
       router.replace("/dashboard");
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        setError(error.response?.data?.message || "Something went wrong");
+        const response = error.response?.data;
+
+        if (response?.message === "Captcha required") {
+          setCaptchaRequired(true);
+          setError("Please complete the security verification");
+          return;
+        }
+
+        setError(response?.message || "Something went wrong");
       } else {
         setError("Login failed");
       }
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      cloudflareTurnstileRef.current?.reset();
     }
   };
   return (
@@ -114,7 +133,34 @@ function LoginPage() {
               />
             </div>
 
-            <Button disabled={loading} type="submit" className="w-full bg-white text-black hover:bg-zinc-200 cursor-pointer">
+            {/* captcha */}
+            {captchaRequired && (
+              <div className="flex min-h-16.25 items-center justify-center">
+
+                {!captchaLoaded && (
+                  <p className="text-sm text-zinc-400">
+                    Loading security verification...
+                  </p>
+                )}
+
+                <Turnstile
+                  ref={cloudflareTurnstileRef}
+                  siteKey={process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY!}
+                  onWidgetLoad={() => setCaptchaLoaded(true)}
+                  onSuccess={(token) => setCaptchaToken(token)}
+                  onExpire={() => setCaptchaToken("")}
+                  onError={() => {
+                    setCaptchaToken("");
+                    setError("Captcha verification failed. Please try again.");
+                  }}
+                />
+              </div>
+            )}
+
+            <Button
+              disabled={loading || (captchaRequired && !captchaToken)}
+              type="submit"
+              className="w-full bg-white text-black hover:bg-zinc-200 cursor-pointer">
               {loading ? "Signing In...." : "Sign In"}
             </Button>
           </form>

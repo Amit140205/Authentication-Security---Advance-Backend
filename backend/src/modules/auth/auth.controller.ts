@@ -5,7 +5,8 @@ import { catchAsync } from "../../utils/helpers/catchAsync.helper.js";
 import { clearCookie, setCookies } from "../../utils/helpers/cookie.helper.js";
 import { JWTPayload } from "../../utils/types/types.js";
 import { captchaService } from "../../services/security/captcha.service.js";
-import { RegisterUserDTO } from "./auth.schema.js";
+import { LoginUserDTO, RegisterUserDTO } from "./auth.schema.js";
+import { AppError } from "../../utils/errors/AppError.js";
 
 export const registerUserController = catchAsync(async (req: Request, res: Response) => {
     const data = req.body as RegisterUserDTO;
@@ -34,6 +35,22 @@ export const loginUserController = catchAsync(async (req: Request, res: Response
     // - login rate limiter
     // - progressive login lockouts
     // - account enumeration protection
+
+    const data = req.body as LoginUserDTO;
+    // check captcha required or not
+    const isCaptchaRequired = await captchaService.requireCaptcha(data.email, req.ip as string);
+
+    if (isCaptchaRequired && !data.captchaToken) {
+        throw new AppError(403, "Captcha required");
+    }
+
+    if (isCaptchaRequired) {
+        await captchaService.verifyCloudflareTurnstileToken(
+            data.captchaToken as string || "",
+            req.ip as string
+        );
+    }
+
     const result = await authService.loginUser(req.body, req.headers["user-agent"] as string, req.ip as string);
 
     setCookies(res, result.refreshToken);
